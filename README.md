@@ -34,15 +34,8 @@ Os dois apps em Flutter já vão compilados para rodar no navegador, então não
 
 ---
 
-## Roda no Mac?
 
-Roda, sim. O projeto funciona em **macOS** (tanto nos Macs com Intel quanto nos com chip Apple M1, M2, M3 ou M4), **Windows 10/11** e **Linux**.
-
-Só um detalhe nos Macs com chip Apple: a Microsoft não tem uma versão do SQL Server para esse tipo de processador, então o Docker roda a versão para Intel usando o Rosetta (um emulador da própria Apple). Funciona normalmente, só fica um pouco mais lento para ligar na primeira vez. O verificador (explicado abaixo) confere se o Rosetta está instalado.
-
----
-
-## O que precisa instalar
+## Dependencias
 
 | Programa | Para que serve | Onde baixar |
 |---|---|---|
@@ -50,17 +43,10 @@ Só um detalhe nos Macs com chip Apple: a Microsoft não tem uma versão do SQL 
 | .NET SDK 9 | Roda a API e os dois painéis | https://dotnet.microsoft.com/download/dotnet/9.0 |
 | Python 3.8 ou mais novo | Serve os apps no navegador e atualiza os dados de exemplo | https://www.python.org/downloads/ |
 
-Observações:
-
-- **No Mac**, o Python 3 já vem junto com as ferramentas de linha de comando da Apple. Se ele não estiver instalado, é só rodar `xcode-select --install` no Terminal.
-- **No Mac com chip Apple**, o Rosetta pode ser instalado com `softwareupdate --install-rosetta --agree-to-license`. No Docker Desktop, a opção *Settings > General > Use Rosetta for x86_64/amd64 emulation on Apple Silicon* precisa estar marcada (normalmente ela já vem marcada).
-- **No Windows**, na instalação do Python marque a opção *Add python.exe to PATH*.
-- Na **primeira vez** que roda, precisa de internet: o Docker baixa a imagem do SQL Server (uns 1,5 GB) e o .NET baixa os pacotes do projeto. Depois disso funciona sem internet.
-- O Flutter **não** é necessário, a não ser que queira recompilar os apps.
 
 ---
 
-## Como rodar (jeito rápido)
+## Como rodar
 
 A gente fez dois scripts para facilitar:
 
