@@ -67,7 +67,7 @@ A gente fez dois scripts para facilitar:
 - **verificar**: confere se está tudo instalado e, se faltar alguma coisa, mostra o que falta e o link para baixar.
 - **iniciar**: roda o verificador, liga o banco, coloca os dados de exemplo, compila e sobe tudo, e no final abre as páginas no navegador.
 
-> **Sobre esses scripts:** pedimos ao Claude (assistente de IA da Anthropic) para criar o verificador de dependências e o inicializador rápido, porque ficamos na dúvida se o professor teria todos os programas instalados e queríamos que o projeto fosse fácil de rodar em qualquer computador.
+> **Uso de IA:** usamos o Claude (assistente de IA da Anthropic) em duas partes do projeto: para gerar os dados fictícios de demonstração (o script `tools/dados-demo/gerar_dados_demo.py`) e para criar o verificador de dependências e o inicializador rápido, que confere o que precisa estar instalado e abre tudo de uma vez. Fizemos isso porque ficamos na dúvida se o professor teria todos os programas instalados e queríamos que o projeto fosse fácil de rodar em qualquer computador, já com dados para testar.
 
 ### No Mac (ou Linux)
 
@@ -141,7 +141,7 @@ Para testar o pagamento com cartão, use o número **5555 5555 5555 4444**, qual
 
 ## Sobre os dados de exemplo
 
-O banco já vem com 79 alunos fictícios em três academias, com vários meses de mensalidades e uns três meses de entradas e saídas na catraca. Os nomes são inventados e os CPFs são gerados só para passar na validação.
+O banco já vem com 79 alunos fictícios em três academias, com vários meses de mensalidades e uns três meses de entradas e saídas na catraca. Os nomes são inventados e os CPFs são gerados só para passar na validação. Esses dados foram gerados com a ajuda do Claude (veja a observação sobre uso de IA lá em cima).
 
 Como as mensalidades vencem com o tempo (e o sistema bloqueia sozinho quem não paga), o `iniciar` roda o script `tools/dados-demo/gerar_dados_demo.py --preparar` toda vez que sobe o sistema. Ele:
 
