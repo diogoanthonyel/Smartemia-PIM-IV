@@ -1,0 +1,407 @@
+@page "/academias/{Id:int}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IServiceScopeFactory Escopos
+@inject NavigationManager Navegacao
+
+<PageTitle>Smartemia — Academia</PageTitle>
+
+@if (_academia is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else
+{
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-1">
+        <h1 class="mb-0">@_academia.Nome</h1>
+        @((MarkupString)BadgeStatus(_academia.Status))
+    </div>
+    <p class="text-muted mb-0">
+        CNPJ @FormatarCnpj(_academia.Cnpj) ·
+        @_academia.EmailContato@(_academia.Telefone is not null ? $" · {_academia.Telefone}" : "")
+        · cliente desde @_academia.CriadaEm.ToString("dd/MM/yyyy")
+    </p>
+    <p class="text-muted">
+        @(_academia.Logradouro is not null ? $"{_academia.Logradouro}, " : "")
+        @(_academia.Bairro is not null ? $"{_academia.Bairro} — " : "")
+        @_academia.Cidade/@_academia.Uf
+        @(_academia.Cep is not null ? $" · CEP {_academia.Cep[..5]}-{_academia.Cep[5..]}" : "")
+    </p>
+
+    @if (_mensagem is not null)
+    {
+        <div class="alert alert-info py-2">@_mensagem</div>
+    }
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @if (_academia.Status == "Pendente")
+        {
+            <button class="btn btn-success btn-sm" @onclick="AprovarAsync">Aprovar academia</button>
+        }
+        @if (_academia.Status == "Aprovada")
+        {
+            <button class="btn btn-outline-danger btn-sm" @onclick="SuspenderAsync">Suspender academia</button>
+        }
+        @if (_academia.Status == "Suspensa")
+        {
+            <button class="btn btn-outline-success btn-sm" @onclick="ReativarAsync">Reativar academia</button>
+        }
+        <a class="btn btn-outline-secondary btn-sm" href="/exportar/alunos/@Id" target="_blank">
+            Extrair alunos (CSV)
+        </a>
+        <a class="btn btn-outline-secondary btn-sm"
+           href="@($"/exportar/acessos/{Id}{FiltroExportacao()}")" target="_blank">
+            Extrair acessos (CSV)
+        </a>
+    </div>
+
+    @if (_metrica is not null)
+    {
+        <div class="tiles mb-4">
+            <div class="tile"><span class="tile-rotulo">Alunos</span><span class="tile-valor">@_metrica.Alunos</span></div>
+            <div class="tile"><span class="tile-rotulo">Funcionários</span><span class="tile-valor">@_metrica.Funcionarios</span></div>
+            <div class="tile"><span class="tile-rotulo">Assinaturas ativas</span><span class="tile-valor">@_metrica.AssinaturasAtivas</span></div>
+            <div class="tile"><span class="tile-rotulo">Bloqueadas</span><span class="tile-valor">@_metrica.AssinaturasBloqueadas</span></div>
+            <div class="tile"><span class="tile-rotulo">Acessos hoje</span><span class="tile-valor">@_metrica.AcessosHoje</span></div>
+            <div class="tile"><span class="tile-rotulo">Acessos 7 dias</span><span class="tile-valor">@_metrica.Acessos7Dias</span></div>
+        </div>
+    }
+
+    <ul class="nav nav-tabs mb-3">
+        @foreach (var aba in new[] { "Alunos", "Acessos", "Funcionários", "Planos", "Catracas", "Faturas" })
+        {
+            <li class="nav-item">
+                <button class="nav-link @(_aba == aba ? "active" : "")"
+                        @onclick="() => _aba = aba">@aba</button>
+            </li>
+        }
+    </ul>
+
+    @switch (_aba)
+    {
+        case "Alunos":
+            <input class="form-control mb-2" style="max-width:320px" placeholder="Filtrar por nome…"
+                   @bind="_filtroAluno" @bind:event="oninput" />
+            <table class="table table-sm table-hover">
+                <thead><tr><th>Nome</th><th>CPF</th><th>E-mail</th><th>Telefone</th><th>Plano</th><th>Situação</th></tr></thead>
+                <tbody>
+                    @foreach (var a in _alunos.Where(x => string.IsNullOrWhiteSpace(_filtroAluno)
+                        || x.Nome.Contains(_filtroAluno, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        <tr>
+                            <td>@a.Nome</td>
+                            <td>@FormatarCpf(a.Cpf)</td>
+                            <td>@a.Email</td>
+                            <td>@a.Telefone</td>
+                            <td>@(a.PlanoAtual ?? "—")</td>
+                            <td>@((MarkupString)BadgeAssinatura(a.StatusAssinatura))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            break;
+
+        case "Acessos":
+            <div class="d-flex flex-wrap gap-2 align-items-end mb-2">
+                <div>
+                    <label class="form-label mb-0">De</label>
+                    <input class="form-control form-control-sm" type="date" @bind="_de" />
+                </div>
+                <div>
+                    <label class="form-label mb-0">Até</label>
+                    <input class="form-control form-control-sm" type="date" @bind="_ate" />
+                </div>
+                <div class="form-check mb-1">
+                    <input class="form-check-input" type="checkbox" id="negados" @bind="_apenasNegados" />
+                    <label class="form-check-label" for="negados">Somente negados</label>
+                </div>
+                <button class="btn btn-sm btn-primary" @onclick="CarregarAcessosAsync">Filtrar</button>
+            </div>
+            <table class="table table-sm table-hover">
+                <thead><tr><th>Data/hora</th><th>Aluno</th><th>Catraca</th><th>Sentido</th><th>Resultado</th><th>Motivo</th></tr></thead>
+                <tbody>
+                    @foreach (var r in _acessos)
+                    {
+                        <tr>
+                            <td style="font-variant-numeric:tabular-nums">@r.DataHora.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td>@(r.Aluno ?? "QR desconhecido")</td>
+                            <td>@r.Catraca</td>
+                            <td>@(r.Sentido == "Entrada" ? "Entrada" : "Saída")</td>
+                            <td>
+                                @if (r.Resultado == "Liberado")
+                                {
+                                    <span class="badge text-bg-success">Liberado</span>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-danger">Negado</span>
+                                }
+                            </td>
+                            <td><small class="text-muted">@r.Motivo</small></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            break;
+
+        case "Funcionários":
+            <table class="table table-sm table-hover" style="max-width:720px">
+                <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Desde</th></tr></thead>
+                <tbody>
+                    @foreach (var f in _funcionarios)
+                    {
+                        <tr>
+                            <td>@f.Nome</td>
+                            <td>@f.Email</td>
+                            <td>@(f.Perfil == "Gestor" ? "Gestor" : "Recepção")</td>
+                            <td>@(f.Ativo ? "Ativo" : "Desativado")</td>
+                            <td>@f.CriadoEm.ToString("dd/MM/yyyy")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            break;
+
+        case "Planos":
+            <table class="table table-sm table-hover" style="max-width:720px">
+                <thead><tr><th>Plano</th><th>Frequência</th><th>Amigo do Treino</th><th class="text-end">Preço/mês</th></tr></thead>
+                <tbody>
+                    @foreach (var p in _planos)
+                    {
+                        <tr>
+                            <td><strong>@p.Nome</strong>
+                                @if (p.Descricao is not null)
+                                {
+                                    <small class="text-muted d-block">@p.Descricao</small>
+                                }
+                            </td>
+                            <td>@(p.AcessosPorSemana is null ? "Livre" : $"{p.AcessosPorSemana}x por semana")</td>
+                            <td>@(p.PermiteAmigoTreino ? "Incluído" : "—")</td>
+                            <td class="text-end">@p.PrecoMensal.ToString("C")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            break;
+
+        case "Faturas":
+            <p class="text-muted">
+                Mensalidades que esta academia paga à Smartemia. Fatura vencida há
+                mais de 10 dias suspende a academia automaticamente; registrar o
+                pagamento aqui reativa o acesso.
+            </p>
+            <table class="table table-sm table-hover" style="max-width:860px">
+                <thead>
+                    <tr><th>Competência</th><th>Vencimento</th><th class="text-end">Valor</th><th>Status</th><th>Pagamento</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in _faturas)
+                    {
+                        <tr>
+                            <td>@f.Competencia.ToString("MM/yyyy")</td>
+                            <td>@f.Vencimento.ToString("dd/MM/yyyy")</td>
+                            <td class="text-end">@f.Valor.ToString("C")</td>
+                            <td>@((MarkupString)BadgeMensalidade(f.Status))</td>
+                            <td>@(f.PagaEm?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                            <td>
+                                @if (f.Status is "Aberta" or "Vencida")
+                                {
+                                    <button class="btn btn-sm btn-success"
+                                            @onclick="() => BaixarFaturaAsync(f.Id)">
+                                        Registrar pagamento
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            break;
+
+        case "Catracas":
+            <p class="text-muted">
+                As chaves abaixo são as credenciais que cada equipamento envia no
+                cabeçalho X-Catraca-Key. Use-as ao configurar ou substituir uma catraca.
+            </p>
+            <table class="table table-sm table-hover" style="max-width:860px">
+                <thead><tr><th>Código</th><th>Descrição</th><th>Chave de API</th><th>Situação</th></tr></thead>
+                <tbody>
+                    @foreach (var c in _catracas)
+                    {
+                        <tr>
+                            <td>@c.Codigo</td>
+                            <td>@c.Descricao</td>
+                            <td><code>@c.ChaveApi</code></td>
+                            <td>@(c.Ativa ? "Ativa" : "Desativada")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            break;
+    }
+}
+
+<style>
+    .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+    }
+
+    .tile {
+        background: #fff;
+        border: 1px solid rgba(11, 11, 11, .10);
+        border-radius: 10px;
+        padding: 12px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .tile-rotulo { color: #52514e; font-size: .85rem; }
+    .tile-valor { color: #0b0b0b; font-size: 1.7rem; font-weight: 600; }
+</style>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private AcademiaDto? _academia;
+    private AcademiaMetricasDto? _metrica;
+    private List<AlunoDto> _alunos = [];
+    private List<RegistroAcessoDto> _acessos = [];
+    private List<FuncionarioDto> _funcionarios = [];
+    private List<PlanoDto> _planos = [];
+    private List<CatracaDto> _catracas = [];
+    private List<FaturaDto> _faturas = [];
+
+    private string _aba = "Alunos";
+    private string _filtroAluno = "";
+    private DateTime? _de;
+    private DateTime? _ate;
+    private bool _apenasNegados;
+    private string? _mensagem;
+
+    protected override async Task OnParametersSetAsync() => await CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var academias = escopo.ServiceProvider.GetRequiredService<AcademiaService>();
+            var alunos = escopo.ServiceProvider.GetRequiredService<AlunoService>();
+            var funcionarios = escopo.ServiceProvider.GetRequiredService<FuncionarioService>();
+            var assinaturas = escopo.ServiceProvider.GetRequiredService<AssinaturaService>();
+
+            _academia = await academias.ObterAsync(Id);
+            _metrica = (await academias.MetricasAsync()).FirstOrDefault(m => m.Id == Id);
+            _alunos = await alunos.ListarAsync(Id);
+            _funcionarios = await funcionarios.ListarAsync(Id);
+            _planos = await assinaturas.ListarPlanosAsync(Id);
+            _catracas = await academias.CatracasAsync(Id);
+            _faturas = await escopo.ServiceProvider
+                .GetRequiredService<FaturaService>().ListarAsync(Id);
+
+            await CarregarAcessosAsync();
+        }
+        catch (Smartemia.Domain.Excecoes.RegraDeNegocioException ex)
+        {
+            _mensagem = ex.Message;
+        }
+    }
+
+    private async Task CarregarAcessosAsync()
+    {
+        using var escopo = Escopos.CreateScope();
+        _acessos = await escopo.ServiceProvider.GetRequiredService<DashboardService>()
+            .HistoricoAsync(
+                Id,
+                _de is null ? null : DateOnly.FromDateTime(_de.Value),
+                _ate is null ? null : DateOnly.FromDateTime(_ate.Value),
+                null, _apenasNegados, 500);
+    }
+
+    private async Task AprovarAsync()
+    {
+        using var escopo = Escopos.CreateScope();
+        var chave = await escopo.ServiceProvider
+            .GetRequiredService<AcademiaService>().AprovarAsync(Id);
+        _mensagem = $"Academia aprovada. Chave da catraca provisionada: {chave}";
+        await CarregarAsync();
+    }
+
+    private async Task SuspenderAsync()
+    {
+        using var escopo = Escopos.CreateScope();
+        await escopo.ServiceProvider.GetRequiredService<AcademiaService>()
+            .SuspenderAsync(Id, "Suspensa pelo suporte Smartemia.");
+        _mensagem = "Academia suspensa: logins e operação do tenant ficam bloqueados.";
+        await CarregarAsync();
+    }
+
+    private async Task ReativarAsync()
+    {
+        using var escopo = Escopos.CreateScope();
+        await escopo.ServiceProvider.GetRequiredService<AcademiaService>().ReativarAsync(Id);
+        _mensagem = "Academia reativada.";
+        await CarregarAsync();
+    }
+
+    private async Task BaixarFaturaAsync(int faturaId)
+    {
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            await escopo.ServiceProvider.GetRequiredService<FaturaService>()
+                .PagarAsync(faturaId, null, "Baixa manual (suporte Smartemia)");
+            _mensagem = "Pagamento registrado. Se a academia estava suspensa, foi reativada.";
+            await CarregarAsync();
+        }
+        catch (Smartemia.Domain.Excecoes.RegraDeNegocioException ex)
+        {
+            _mensagem = ex.Message;
+        }
+    }
+
+    private static string BadgeMensalidade(string status) => status switch
+    {
+        "Paga" => "<span class='badge text-bg-success'>Paga</span>",
+        "Aberta" => "<span class='badge text-bg-warning text-dark'>Aberta</span>",
+        "Vencida" => "<span class='badge text-bg-danger'>Vencida</span>",
+        _ => $"<span class='badge text-bg-secondary'>{status}</span>"
+    };
+
+    private string FiltroExportacao()
+    {
+        var partes = new List<string>();
+        if (_de is not null) partes.Add($"de={_de:yyyy-MM-dd}");
+        if (_ate is not null) partes.Add($"ate={_ate:yyyy-MM-dd}");
+        return partes.Count > 0 ? "?" + string.Join("&", partes) : "";
+    }
+
+    private static string FormatarCnpj(string cnpj) =>
+        cnpj.Length == 14
+            ? $"{cnpj[..2]}.{cnpj[2..5]}.{cnpj[5..8]}/{cnpj[8..12]}-{cnpj[12..]}"
+            : cnpj;
+
+    private static string FormatarCpf(string cpf) =>
+        cpf.Length == 11 ? $"{cpf[..3]}.{cpf[3..6]}.{cpf[6..9]}-{cpf[9..]}" : cpf;
+
+    private static string BadgeStatus(string status) => status switch
+    {
+        "Aprovada" => "<span class='badge text-bg-success'>Aprovada</span>",
+        "Pendente" => "<span class='badge text-bg-warning text-dark'>Pendente</span>",
+        "Rejeitada" => "<span class='badge text-bg-danger'>Rejeitada</span>",
+        "Suspensa" => "<span class='badge text-bg-dark'>Suspensa</span>",
+        _ => $"<span class='badge text-bg-secondary'>{status}</span>"
+    };
+
+    private static string BadgeAssinatura(string? status) => status switch
+    {
+        "Ativa" => "<span class='badge text-bg-success'>Ativa</span>",
+        "Bloqueada" => "<span class='badge text-bg-danger'>Bloqueada</span>",
+        "AguardandoPagamento" => "<span class='badge text-bg-warning text-dark'>Aguardando pagamento</span>",
+        "Cancelada" => "<span class='badge text-bg-secondary'>Cancelada</span>",
+        _ => "<span class='badge text-bg-light text-dark'>Sem plano</span>"
+    };
+}

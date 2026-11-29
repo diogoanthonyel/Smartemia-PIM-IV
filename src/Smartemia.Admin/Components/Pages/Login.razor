@@ -1,0 +1,68 @@
+@page "/login"
+@layout Layout.EmptyLayout
+@attribute [AllowAnonymous]
+
+<PageTitle>Smartemia — Entrar</PageTitle>
+
+<div class="login-wrap">
+    <form class="login-card" method="post" action="/conta/entrar">
+        <h1>Smartemia</h1>
+        <p class="subtitulo">Backoffice — uso interno da equipe Smartemia</p>
+
+        @if (Erro is not null)
+        {
+            <div class="alert alert-danger py-2">
+                E-mail ou senha inválidos, ou a conta não pertence à equipe Smartemia.
+            </div>
+        }
+
+        <label class="form-label" for="email">E-mail</label>
+        <input class="form-control" type="email" id="email" name="email" required autofocus />
+
+        <label class="form-label mt-3" for="senha">Senha</label>
+        <input class="form-control" type="password" id="senha" name="senha" required />
+
+        <button class="btn btn-primary w-100 mt-4" type="submit">Entrar</button>
+
+        <p class="text-muted mt-3 mb-0" style="font-size:.85rem">
+            Gestor ou recepção de academia? O seu acesso é pelo
+            <strong>painel do estabelecimento</strong>
+            (<a href="http://localhost:5100">localhost:5100</a>), não por aqui.
+        </p>
+    </form>
+</div>
+
+<style>
+    .login-wrap {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #1b2a4a 0%, #0d1526 100%);
+        padding: 16px;
+    }
+
+    .login-card {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 36px;
+        width: 100%;
+        max-width: 380px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
+    }
+
+    .login-card h1 {
+        font-size: 1.6rem;
+        margin-bottom: 4px;
+    }
+
+    .login-card .subtitulo {
+        color: #52514e;
+        margin-bottom: 24px;
+    }
+</style>
+
+@code {
+    [SupplyParameterFromQuery(Name = "erro")]
+    public string? Erro { get; set; }
+}

@@ -1,0 +1,64 @@
+name: CI Smartemia
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend (.NET)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Restaurar dependências
+        run: dotnet restore Smartemia.sln
+
+      - name: Compilar
+        run: dotnet build Smartemia.sln --no-restore -c Release
+
+      - name: Testes de unidade
+        run: dotnet test tests/Smartemia.Tests --no-restore -c Release --logger "console;verbosity=normal"
+
+  mobile:
+    name: App (Flutter)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile/smartemia_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Dependências
+        run: flutter pub get
+
+      - name: Análise estática
+        run: flutter analyze
+
+      - name: Testes de widget
+        run: flutter test
+
+  docker:
+    name: Imagens Docker
+    runs-on: ubuntu-latest
+    needs: [backend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build da imagem da API
+        run: docker build -f src/Smartemia.Api/Dockerfile -t smartemia-api:ci .
+
+      - name: Build da imagem do painel
+        run: docker build -f src/Smartemia.Admin/Dockerfile -t smartemia-admin:ci .

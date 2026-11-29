@@ -1,0 +1,208 @@
+@page "/alunos"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ApiPortal Api
+
+<PageTitle>Alunos</PageTitle>
+
+<h1>Alunos</h1>
+<p class="text-muted">Matrículas, planos e situação financeira da academia.</p>
+
+@if (_alunos is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else
+{
+    <input class="form-control mb-3" style="max-width:320px" placeholder="Filtrar por nome…"
+           @bind="_filtro" @bind:event="oninput" />
+
+    <table class="table table-hover">
+        <thead>
+            <tr><th>Nome</th><th>CPF</th><th>Plano</th><th>Situação</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var a in Filtrados())
+            {
+                <tr>
+                    <td>@a.Nome</td>
+                    <td>@FormatarCpf(a.Cpf)</td>
+                    <td>@(a.PlanoAtual ?? "—")</td>
+                    <td>@((MarkupString)BadgeSituacao(a.StatusAssinatura))</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary"
+                                @onclick="() => AbrirDetalheAsync(a.Id)">
+                            Detalhes
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_detalhe is not null)
+{
+    <div class="modal d-block" style="background:rgba(0,0,0,.5)" @onclick="FecharDetalhe">
+        <div class="modal-dialog modal-lg" @onclick:stopPropagation="true">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@_detalhe.Nome</h5>
+                    <button type="button" class="btn-close" @onclick="FecharDetalhe"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-1"><strong>Plano:</strong> @(_detalhe.PlanoAtual ?? "nenhum")</p>
+                    <p class="mb-1">
+                        <strong>Situação:</strong> @((MarkupString)BadgeSituacao(_detalhe.StatusAssinatura))
+                        @if (_detalhe.MotivoBloqueio is not null)
+                        {
+                            <small class="text-muted"> — @_detalhe.MotivoBloqueio</small>
+                        }
+                    </p>
+
+                    @if (_erro is not null)
+                    {
+                        <div class="alert alert-danger py-2 mt-2">@_erro</div>
+                    }
+
+                    <h6 class="mt-3">Mensalidades</h6>
+                    @if (_detalhe.Mensalidades.Count == 0)
+                    {
+                        <p class="text-muted">Nenhuma mensalidade gerada.</p>
+                    }
+                    else
+                    {
+                        <table class="table table-sm">
+                            <thead>
+                                <tr><th>Competência</th><th>Vencimento</th><th>Valor</th><th>Status</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var m in _detalhe.Mensalidades)
+                                {
+                                    <tr>
+                                        <td>@m.Competencia.ToString("MM/yyyy")</td>
+                                        <td>@m.Vencimento.ToString("dd/MM/yyyy")</td>
+                                        <td>@m.Valor.ToString("C")</td>
+                                        <td>@((MarkupString)BadgeMensalidade(m.Status))</td>
+                                        <td>
+                                            @if (m.Status is "Aberta" or "Vencida")
+                                            {
+                                                <button class="btn btn-sm btn-success"
+                                                        @onclick="() => PagarAsync(m.Id)">
+                                                    Receber (dinheiro)
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <AuthorizeView Roles="Gestor">
+                        @if (_detalhe.AssinaturaId is not null && _detalhe.StatusAssinatura != "Cancelada")
+                        {
+                            <button class="btn btn-outline-danger"
+                                    @onclick="() => CancelarAssinaturaAsync(_detalhe.AssinaturaId.Value)">
+                                Cancelar assinatura
+                            </button>
+                        }
+                    </AuthorizeView>
+                    <button class="btn btn-secondary" @onclick="FecharDetalhe">Fechar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<AlunoDto>? _alunos;
+    private MeuPerfilDto? _detalhe;
+    private string _filtro = string.Empty;
+    private string? _erro;
+
+    protected override async Task OnInitializedAsync() => await CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        try
+        {
+            _alunos = await Api.AlunosAsync();
+        }
+        catch (ApiException ex)
+        {
+            _erro = ex.Message;
+            _alunos = [];
+        }
+    }
+
+    private IEnumerable<AlunoDto> Filtrados() =>
+        _alunos!.Where(a => string.IsNullOrWhiteSpace(_filtro)
+            || a.Nome.Contains(_filtro, StringComparison.OrdinalIgnoreCase));
+
+    private async Task AbrirDetalheAsync(int alunoId)
+    {
+        _erro = null;
+        try
+        {
+            _detalhe = await Api.AlunoDetalheAsync(alunoId);
+        }
+        catch (ApiException ex)
+        {
+            _erro = ex.Message;
+        }
+    }
+
+    private void FecharDetalhe() => _detalhe = null;
+
+    private async Task PagarAsync(int mensalidadeId)
+    {
+        _erro = null;
+        try
+        {
+            await Api.PagarMensalidadeAsync(mensalidadeId);
+            await AbrirDetalheAsync(_detalhe!.Id);
+            await CarregarAsync();
+        }
+        catch (ApiException ex)
+        {
+            _erro = ex.Message;
+        }
+    }
+
+    private async Task CancelarAssinaturaAsync(int assinaturaId)
+    {
+        _erro = null;
+        try
+        {
+            await Api.CancelarAssinaturaAsync(assinaturaId);
+            await AbrirDetalheAsync(_detalhe!.Id);
+            await CarregarAsync();
+        }
+        catch (ApiException ex)
+        {
+            _erro = ex.Message;
+        }
+    }
+
+    private static string FormatarCpf(string cpf) =>
+        cpf.Length == 11 ? $"{cpf[..3]}.{cpf[3..6]}.{cpf[6..9]}-{cpf[9..]}" : cpf;
+
+    private static string BadgeSituacao(string? status) => status switch
+    {
+        "Ativa" => "<span class='badge text-bg-success'>Ativa</span>",
+        "Bloqueada" => "<span class='badge text-bg-danger'>Bloqueada</span>",
+        "AguardandoPagamento" => "<span class='badge text-bg-warning text-dark'>Aguardando pagamento</span>",
+        "Cancelada" => "<span class='badge text-bg-secondary'>Cancelada</span>",
+        _ => "<span class='badge text-bg-light text-dark'>Sem plano</span>"
+    };
+
+    private static string BadgeMensalidade(string status) => status switch
+    {
+        "Paga" => "<span class='badge text-bg-success'>Paga</span>",
+        "Aberta" => "<span class='badge text-bg-warning text-dark'>Aberta</span>",
+        "Vencida" => "<span class='badge text-bg-danger'>Vencida</span>",
+        _ => $"<span class='badge text-bg-secondary'>{status}</span>"
+    };
+}

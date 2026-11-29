@@ -1,0 +1,66 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">
+            <AuthorizeView>
+                <Authorized>@(context.User.FindFirst("academia")?.Value ?? "Painel")</Authorized>
+                <NotAuthorized>Painel Smartemia</NotAuthorized>
+            </AuthorizeView>
+        </a>
+    </div>
+</div>
+
+<input type="checkbox" title="Menu de navegação" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="nav flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Painel
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="alunos">
+                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Alunos
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="historico">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Histórico
+            </NavLink>
+        </div>
+
+        <AuthorizeView Roles="Gestor">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="estatisticas">
+                    <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Estatísticas
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="financeiro">
+                    <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Financeiro
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="funcionarios">
+                    <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Funcionários
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="planos">
+                    <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Planos
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="faturas">
+                    <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Fatura Smartemia
+                </NavLink>
+            </div>
+        </AuthorizeView>
+    </nav>
+</div>

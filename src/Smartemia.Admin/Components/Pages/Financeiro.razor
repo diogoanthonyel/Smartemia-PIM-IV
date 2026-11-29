@@ -1,0 +1,228 @@
+@page "/financeiro"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IServiceScopeFactory Escopos
+
+<PageTitle>Smartemia — Financeiro</PageTitle>
+
+<h1 class="mb-1">Financeiro da plataforma</h1>
+<p class="text-muted">
+    Receita das mensalidades que as academias clientes pagam à Smartemia.
+</p>
+
+@if (_mensagem is not null)
+{
+    <div class="alert alert-info py-2">@_mensagem</div>
+}
+
+@if (_dados is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else
+{
+    <div class="tiles mb-4">
+        <div class="tile">
+            <span class="tile-rotulo">Recebido no mês</span>
+            <span class="tile-valor">@_dados.RecebidoMesAtual.ToString("C")</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Em aberto</span>
+            <span class="tile-valor tile-atencao">@_dados.EmAbertoTotal.ToString("C")</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Vencido</span>
+            <span class="tile-valor tile-alerta">@_dados.VencidoTotal.ToString("C")</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Academias ativas</span>
+            <span class="tile-valor">@_dados.AcademiasAtivas</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Academias suspensas</span>
+            <span class="tile-valor">@_dados.AcademiasSuspensas</span>
+        </div>
+    </div>
+
+    <div class="viz-root mb-4">
+        <div class="viz-cabecalho">
+            <h2>Receita da plataforma por mês</h2>
+            <div class="legenda">
+                <span><span class="ponto ponto-recebido"></span> Recebido</span>
+                <span><span class="ponto ponto-aberto"></span> Pendente</span>
+            </div>
+        </div>
+        <div class="grafico" role="img" aria-label="Receita mensal da plataforma">
+            @foreach (var m in _dados.Meses)
+            {
+                <div class="grupo">
+                    <div class="dica">
+                        @($"{RotuloMes(m.Competencia)} — recebido {m.Recebido:C}, pendente {m.EmAberto:C}")
+                    </div>
+                    <div class="barras">
+                        <div class="barra barra-recebido" style="height:@AlturaPct(m.Recebido)%"></div>
+                        <div class="barra barra-aberto" style="height:@AlturaPct(m.EmAberto)%"></div>
+                    </div>
+                    <span class="hora">@RotuloMes(m.Competencia)</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="viz-root mb-4">
+        <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2 mb-2">
+            <h2 class="viz-titulo mb-0">Faturas pendentes</h2>
+            <button class="btn btn-sm btn-outline-primary" @onclick="ExecutarRotinasAsync" disabled="@_ocupado">
+                Executar rotinas financeiras agora
+            </button>
+        </div>
+
+        @if (_dados.Pendentes.Count == 0)
+        {
+            <p class="text-muted mb-0">Nenhuma fatura em aberto. Todas as academias estão em dia.</p>
+        }
+        else
+        {
+            <table class="table table-sm table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Academia</th>
+                        <th>Competência</th>
+                        <th>Vencimento</th>
+                        <th class="text-end">Valor</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in _dados.Pendentes)
+                    {
+                        <tr>
+                            <td><a href="/academias/@f.AcademiaId">@f.Academia</a></td>
+                            <td>@f.Competencia.ToString("MM/yyyy")</td>
+                            <td>@f.Vencimento.ToString("dd/MM/yyyy")</td>
+                            <td class="text-end">@f.Valor.ToString("C")</td>
+                            <td>
+                                @if (f.Status == "Vencida")
+                                {
+                                    <span class="badge text-bg-danger">Vencida</span>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-warning text-dark">Aberta</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <button class="btn btn-sm btn-success" disabled="@_ocupado"
+                                        @onclick="() => RegistrarPagamentoAsync(f.FaturaId)">
+                                    Registrar pagamento
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+}
+
+<style>
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .tile { background: #fff; border: 1px solid rgba(11,11,11,.10); border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+    .tile-rotulo { color: #52514e; font-size: .85rem; }
+    .tile-valor { color: #0b0b0b; font-size: 1.5rem; font-weight: 600; }
+    .tile-atencao { color: #b3541e; }
+    .tile-alerta { color: #b02a37; }
+
+    .viz-root { background: #fff; border: 1px solid rgba(11,11,11,.10); border-radius: 10px; padding: 18px; }
+    .viz-cabecalho { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+    .viz-cabecalho h2, .viz-titulo { font-size: 1.1rem; color: #0b0b0b; margin: 0 0 10px; }
+    .legenda { display: flex; gap: 16px; color: #52514e; font-size: .9rem; }
+    .ponto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+    .ponto-recebido { background: #2e8b57; }
+    .ponto-aberto { background: #eb6834; }
+
+    .grafico { display: flex; align-items: flex-end; gap: 12px; height: 180px; margin-top: 18px; padding-bottom: 4px; border-bottom: 1px solid #c3c2b7; overflow-x: auto; }
+    .grupo { position: relative; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; min-width: 44px; }
+    .barras { display: flex; align-items: flex-end; gap: 3px; height: 148px; }
+    .barra { width: 14px; border-radius: 4px 4px 0 0; min-height: 2px; }
+    .barra-recebido { background: #2e8b57; }
+    .barra-aberto { background: #eb6834; }
+    .hora { color: #898781; font-size: .72rem; margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .dica { visibility: hidden; position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); background: #0b0b0b; color: #fff; font-size: .75rem; padding: 4px 8px; border-radius: 6px; white-space: nowrap; z-index: 5; }
+    .grupo:hover .dica { visibility: visible; }
+</style>
+
+@code {
+    private FinanceiroPlataformaDto? _dados;
+    private string? _mensagem;
+    private bool _ocupado;
+    private decimal _maximo = 1m;
+
+    private static readonly string[] MesesAbreviados =
+        ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+    protected override async Task OnInitializedAsync() => await CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        using var escopo = Escopos.CreateScope();
+        _dados = await escopo.ServiceProvider
+            .GetRequiredService<FaturaService>().VisaoPlataformaAsync(12);
+        _maximo = Math.Max(1m, _dados.Meses.Max(m => Math.Max(m.Recebido, m.EmAberto)));
+    }
+
+    private async Task RegistrarPagamentoAsync(int faturaId)
+    {
+        _ocupado = true;
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            await escopo.ServiceProvider.GetRequiredService<FaturaService>()
+                .PagarAsync(faturaId, null, "Baixa manual (suporte Smartemia)");
+            _mensagem = "Pagamento registrado. Se a academia estava suspensa, foi reativada.";
+            await CarregarAsync();
+        }
+        catch (Smartemia.Domain.Excecoes.RegraDeNegocioException ex)
+        {
+            _mensagem = ex.Message;
+        }
+        finally
+        {
+            _ocupado = false;
+        }
+    }
+
+    private async Task ExecutarRotinasAsync()
+    {
+        _ocupado = true;
+        try
+        {
+            using var escopo = Escopos.CreateScope();
+            var procedures = escopo.ServiceProvider.GetRequiredService<IProceduresBanco>();
+            var faturas = escopo.ServiceProvider.GetRequiredService<FaturaService>();
+
+            await procedures.GerarMensalidadesAsync();
+            await procedures.BloquearInadimplentesAsync(Smartemia.Domain.Entidades.Assinatura.DiasTolerancia);
+            var geradas = await faturas.GerarFaturasMensaisAsync();
+            var suspensas = await faturas.ProcessarInadimplenciaAsync();
+
+            _mensagem = $"Rotinas executadas: {geradas} fatura(s) gerada(s), {suspensas} academia(s) suspensa(s).";
+            await CarregarAsync();
+        }
+        catch (Smartemia.Domain.Excecoes.RegraDeNegocioException ex)
+        {
+            _mensagem = ex.Message;
+        }
+        finally
+        {
+            _ocupado = false;
+        }
+    }
+
+    private static string RotuloMes(DateOnly competencia) =>
+        $"{MesesAbreviados[competencia.Month - 1]}/{competencia.Year % 100:00}";
+
+    private int AlturaPct(decimal valor) =>
+        valor == 0 ? 0 : Math.Max(4, (int)Math.Round(100m * valor / _maximo));
+}

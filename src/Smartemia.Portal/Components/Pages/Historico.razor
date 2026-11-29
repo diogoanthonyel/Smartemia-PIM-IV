@@ -1,0 +1,101 @@
+@page "/historico"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ApiPortal Api
+
+<PageTitle>Histórico de acessos</PageTitle>
+
+<h1>Histórico de acessos</h1>
+<p class="text-muted">Todas as passagens e tentativas de passagem nas catracas da academia.</p>
+
+<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    <div>
+        <label class="form-label mb-0">De</label>
+        <input class="form-control" type="date" @bind="_de" />
+    </div>
+    <div>
+        <label class="form-label mb-0">Até</label>
+        <input class="form-control" type="date" @bind="_ate" />
+    </div>
+    <div>
+        <label class="form-label mb-0">Aluno</label>
+        <input class="form-control" placeholder="Nome…" @bind="_aluno" />
+    </div>
+    <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="negados" @bind="_apenasNegados" />
+        <label class="form-check-label" for="negados">Somente negados</label>
+    </div>
+    <button class="btn btn-primary" @onclick="CarregarAsync">Filtrar</button>
+</div>
+
+@if (_erro is not null)
+{
+    <div class="alert alert-warning py-2">@_erro</div>
+}
+
+@if (_registros is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else if (_registros.Count == 0)
+{
+    <p class="text-muted">Nenhum registro encontrado para os filtros.</p>
+}
+else
+{
+    <table class="table table-sm table-hover">
+        <thead>
+            <tr><th>Data/hora</th><th>Aluno</th><th>Catraca</th><th>Sentido</th><th>Resultado</th><th>Motivo</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var r in _registros)
+            {
+                <tr>
+                    <td style="font-variant-numeric:tabular-nums">@r.DataHora.ToString("dd/MM HH:mm:ss")</td>
+                    <td>@(r.Aluno ?? "QR desconhecido")</td>
+                    <td>@r.Catraca</td>
+                    <td>@(r.Sentido == "Entrada" ? "Entrada" : "Saída")</td>
+                    <td>
+                        @if (r.Resultado == "Liberado")
+                        {
+                            <span class="badge text-bg-success">Liberado</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-danger">Negado</span>
+                        }
+                    </td>
+                    <td><small class="text-muted">@r.Motivo</small></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<RegistroAcessoDto>? _registros;
+    private DateTime? _de;
+    private DateTime? _ate;
+    private string? _aluno;
+    private bool _apenasNegados;
+    private string? _erro;
+
+    protected override async Task OnInitializedAsync() => await CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        _erro = null;
+        try
+        {
+            _registros = await Api.HistoricoAsync(
+                _de is null ? null : DateOnly.FromDateTime(_de.Value),
+                _ate is null ? null : DateOnly.FromDateTime(_ate.Value),
+                _aluno, _apenasNegados);
+        }
+        catch (ApiException ex)
+        {
+            _erro = ex.Message;
+            _registros = [];
+        }
+    }
+}

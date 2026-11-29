@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Smartemia.Application\Smartemia.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.*" />
+  </ItemGroup>
+
+  <!-- Os scripts de procedures/triggers/views da pasta db/ são embutidos no
+       assembly e executados na inicialização (DbInitializer), garantindo que
+       qualquer ambiente (dev, Docker, nuvem) tenha os mesmos objetos de banco. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\db\programabilidade\*.sql" LinkBase="ScriptsBanco" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

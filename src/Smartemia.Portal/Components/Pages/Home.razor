@@ -1,0 +1,322 @@
+@page "/"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@implements IDisposable
+@inject ApiPortal Api
+
+<PageTitle>Painel da academia</PageTitle>
+
+<h1 class="mb-1">Painel da academia</h1>
+<p class="text-muted">Visão em tempo real — atualiza a cada 10 segundos.</p>
+
+@if (_erro is not null)
+{
+    <div class="alert alert-warning">@_erro</div>
+}
+
+<AuthorizeView Roles="Gestor">
+    @if (_faturaVencida)
+    {
+        <div class="alert alert-danger">
+            <strong>Fatura da Smartemia vencida.</strong> O sistema da academia será
+            suspenso automaticamente após 10 dias de atraso.
+            <a href="/faturas" class="alert-link">Regularizar agora</a>.
+        </div>
+    }
+    else if (_faturaAberta is not null)
+    {
+        <div class="alert alert-warning">
+            Mensalidade da plataforma Smartemia em aberto — vencimento em
+            @_faturaAberta.Value.ToString("dd/MM/yyyy").
+            <a href="/faturas" class="alert-link">Ver faturas</a>.
+        </div>
+    }
+</AuthorizeView>
+
+@if (_fluxo is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else
+{
+    <div class="tiles">
+        <div class="tile">
+            <span class="tile-rotulo">Presentes agora</span>
+            <span class="tile-valor">@_presentes.Count</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Alunos ativos</span>
+            <span class="tile-valor">@_alunosAtivos</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Alunos inativos</span>
+            <span class="tile-valor">@_alunosInativos</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo"><span class="ponto ponto-entrada"></span> Entradas hoje</span>
+            <span class="tile-valor">@_fluxo.Entradas</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo"><span class="ponto ponto-saida"></span> Saídas hoje</span>
+            <span class="tile-valor">@_fluxo.Saidas</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Acessos negados</span>
+            <span class="tile-valor">@_fluxo.AcessosNegados</span>
+        </div>
+    </div>
+
+    <div class="viz-root mt-4">
+        <div class="viz-cabecalho">
+            <h2>Fluxo por hora — @_fluxo.Data.ToString("dd/MM/yyyy")</h2>
+            <div class="legenda">
+                <span><span class="ponto ponto-entrada"></span> Entradas</span>
+                <span><span class="ponto ponto-saida"></span> Saídas</span>
+            </div>
+        </div>
+
+        @if (_fluxo.PorHora.Count == 0)
+        {
+            <p class="text-muted my-4">Nenhuma passagem registrada hoje ainda.</p>
+        }
+        else
+        {
+            <div class="grafico" role="img"
+                 aria-label="Gráfico de barras com entradas e saídas por hora do dia">
+                @foreach (var h in HorasPreenchidas())
+                {
+                    <div class="grupo">
+                        <div class="dica">@($"{h.Hora:00}h — {h.Entradas} entrada(s), {h.Saidas} saída(s)")</div>
+                        <div class="barras">
+                            <div class="barra barra-entrada" style="height:@AlturaPct(h.Entradas)%"></div>
+                            <div class="barra barra-saida" style="height:@AlturaPct(h.Saidas)%"></div>
+                        </div>
+                        <span class="hora">@($"{h.Hora:00}")</span>
+                    </div>
+                }
+            </div>
+
+            <details class="mt-2">
+                <summary class="text-muted">Ver como tabela</summary>
+                <table class="table table-sm mt-2" style="max-width:360px">
+                    <thead><tr><th>Hora</th><th>Entradas</th><th>Saídas</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in _fluxo.PorHora)
+                        {
+                            <tr><td>@($"{h.Hora:00}h")</td><td>@h.Entradas</td><td>@h.Saidas</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </details>
+        }
+    </div>
+
+    <div class="mt-4">
+        <h2>Quem está na academia agora</h2>
+        @if (_presentes.Count == 0)
+        {
+            <p class="text-muted">Ninguém na academia neste momento.</p>
+        }
+        else
+        {
+            <table class="table" style="max-width:560px">
+                <thead><tr><th>Aluno</th><th>Entrou às</th><th>Tempo dentro</th></tr></thead>
+                <tbody>
+                    @foreach (var p in _presentes)
+                    {
+                        <tr>
+                            <td>@p.Nome</td>
+                            <td>@p.EntradaEm.ToString("HH:mm")</td>
+                            <td>@FormatarDuracao(DateTime.Now - p.EntradaEm)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+}
+
+<style>
+    .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 12px;
+    }
+
+    .tile {
+        background: #fcfcfb;
+        border: 1px solid rgba(11, 11, 11, .10);
+        border-radius: 10px;
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .tile-rotulo { color: #52514e; font-size: .9rem; }
+    .tile-valor { color: #0b0b0b; font-size: 2rem; font-weight: 600; }
+
+    .ponto {
+        display: inline-block;
+        width: 10px; height: 10px;
+        border-radius: 50%;
+        margin-right: 4px;
+    }
+
+    .ponto-entrada { background: #2a78d6; }
+    .ponto-saida { background: #eb6834; }
+
+    .viz-root {
+        color-scheme: light;
+        background: #fcfcfb;
+        border: 1px solid rgba(11, 11, 11, .10);
+        border-radius: 10px;
+        padding: 18px;
+    }
+
+    .viz-cabecalho { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+    .viz-cabecalho h2 { font-size: 1.1rem; color: #0b0b0b; margin: 0; }
+    .legenda { display: flex; gap: 16px; color: #52514e; font-size: .9rem; }
+
+    .grafico {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        height: 170px;
+        margin-top: 18px;
+        padding-bottom: 4px;
+        border-bottom: 1px solid #c3c2b7;
+        overflow-x: auto;
+    }
+
+    .grupo { position: relative; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; min-width: 30px; }
+    .barras { display: flex; align-items: flex-end; gap: 2px; height: 140px; }
+
+    .barra {
+        width: 12px;
+        border-radius: 4px 4px 0 0;
+        min-height: 2px;
+    }
+
+    .barra-entrada { background: #2a78d6; }
+    .barra-saida { background: #eb6834; }
+
+    .hora { color: #898781; font-size: .75rem; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    .dica {
+        visibility: hidden;
+        position: absolute;
+        bottom: calc(100% + 2px);
+        left: 50%;
+        transform: translateX(-50%);
+        background: #0b0b0b;
+        color: #fff;
+        font-size: .75rem;
+        padding: 4px 8px;
+        border-radius: 6px;
+        white-space: nowrap;
+        z-index: 5;
+    }
+
+    .grupo:hover .dica { visibility: visible; }
+    .grupo:hover .barra { filter: brightness(1.12); }
+
+    @@media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .viz-root {
+            color-scheme: dark;
+            background: #1a1a19;
+            border-color: rgba(255, 255, 255, .10);
+        }
+
+        :root:not([data-theme="light"]) .viz-root h2 { color: #f0efec; }
+        :root:not([data-theme="light"]) .viz-root .legenda { color: #c3c2b7; }
+        :root:not([data-theme="light"]) .viz-root .barra-entrada,
+        :root:not([data-theme="light"]) .ponto-entrada { background: #3987e5; }
+        :root:not([data-theme="light"]) .viz-root .barra-saida,
+        :root:not([data-theme="light"]) .ponto-saida { background: #d95926; }
+        :root:not([data-theme="light"]) .viz-root .grafico { border-bottom-color: #383835; }
+    }
+</style>
+
+@code {
+    private FluxoDiaDto? _fluxo;
+    private List<PresenteDto> _presentes = [];
+    private int _alunosAtivos;
+    private int _alunosInativos;
+    private string? _erro;
+    private bool _faturaVencida;
+    private DateOnly? _faturaAberta;
+    private System.Threading.Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarAsync();
+        _timer = new System.Threading.Timer(
+            async _ => await InvokeAsync(async () =>
+            {
+                await CarregarAsync();
+                StateHasChanged();
+            }),
+            null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+    }
+
+    private async Task CarregarAsync()
+    {
+        try
+        {
+            _fluxo = await Api.FluxoDiaAsync();
+            _presentes = await Api.PresentesAsync();
+
+            var alunos = await Api.AlunosAsync();
+            _alunosAtivos = alunos.Count(a => a.Ativo);
+            _alunosInativos = alunos.Count(a => !a.Ativo);
+
+            _erro = null;
+
+            try
+            {
+                var faturas = await Api.FaturasAsync();
+                _faturaVencida = faturas.Any(f => f.Status == "Vencida");
+                _faturaAberta = faturas
+                    .Where(f => f.Status == "Aberta")
+                    .OrderBy(f => f.Vencimento)
+                    .Select(f => (DateOnly?)f.Vencimento)
+                    .FirstOrDefault();
+            }
+            catch (ApiException)
+            {
+            }
+        }
+        catch (ApiException ex)
+        {
+            _erro = ex.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _erro = "Sem comunicação com a API Smartemia.";
+        }
+    }
+
+    private IEnumerable<FluxoHoraDto> HorasPreenchidas()
+    {
+        if (_fluxo is null || _fluxo.PorHora.Count == 0) yield break;
+
+        var porHora = _fluxo.PorHora.ToDictionary(h => h.Hora);
+        var min = _fluxo.PorHora.Min(h => h.Hora);
+        var max = _fluxo.PorHora.Max(h => h.Hora);
+
+        for (var h = min; h <= max; h++)
+            yield return porHora.TryGetValue(h, out var dto) ? dto : new FluxoHoraDto(h, 0, 0);
+    }
+
+    private int AlturaPct(int valor)
+    {
+        var maximo = Math.Max(1, _fluxo!.PorHora.Max(h => Math.Max(h.Entradas, h.Saidas)));
+        return valor == 0 ? 0 : Math.Max(4, (int)Math.Round(100.0 * valor / maximo));
+    }
+
+    private static string FormatarDuracao(TimeSpan t) =>
+        t.TotalHours >= 1 ? $"{(int)t.TotalHours}h {t.Minutes:00}min" : $"{t.Minutes}min";
+
+    public void Dispose() => _timer?.Dispose();
+}

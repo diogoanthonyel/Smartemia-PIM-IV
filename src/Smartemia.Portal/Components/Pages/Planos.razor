@@ -1,0 +1,149 @@
+@page "/planos"
+@attribute [Authorize(Roles = "Gestor")]
+@rendermode InteractiveServer
+@inject ApiPortal Api
+
+<PageTitle>Planos</PageTitle>
+
+<h1>Planos</h1>
+<p class="text-muted">
+    Planos oferecidos no app da academia. O limite semanal é aplicado
+    automaticamente pela catraca.
+</p>
+
+@if (_mensagem is not null)
+{
+    <div class="alert alert-info py-2">@_mensagem</div>
+}
+
+<div class="card mb-4" style="max-width:560px">
+    <div class="card-body">
+        <h2 class="h6">Novo plano</h2>
+        <div class="d-flex flex-column gap-2">
+            <input class="form-control" placeholder="Nome (ex.: Essencial)" @bind="_nome" />
+            <input class="form-control" placeholder="Descrição" @bind="_descricao" />
+            <div class="d-flex gap-2">
+                <input class="form-control" type="number" step="0.01" min="1"
+                       placeholder="Preço mensal (R$)" @bind="_preco" />
+                <select class="form-select" @bind="_acessos">
+                    <option value="">Acesso livre (todos os dias)</option>
+                    <option value="1">1x por semana</option>
+                    <option value="2">2x por semana</option>
+                    <option value="3">3x por semana</option>
+                </select>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="amigo" @bind="_amigoTreino" />
+                <label class="form-check-label" for="amigo">
+                    Ativar <strong>Amigo do Treino</strong> — o aluno pode trazer um
+                    convidado e a catraca libera dois giros na entrada
+                </label>
+            </div>
+            <button class="btn btn-primary" @onclick="CriarAsync">Criar plano</button>
+        </div>
+    </div>
+</div>
+
+@if (_planos is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else
+{
+    <table class="table table-hover" style="max-width:720px">
+        <thead>
+            <tr><th>Plano</th><th>Frequência</th><th>Amigo do Treino</th><th class="text-end">Preço/mês</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var p in _planos)
+            {
+                <tr>
+                    <td>
+                        <strong>@p.Nome</strong>
+                        @if (p.Descricao is not null)
+                        {
+                            <small class="text-muted d-block">@p.Descricao</small>
+                        }
+                    </td>
+                    <td>@(p.AcessosPorSemana is null ? "Livre" : $"{p.AcessosPorSemana}x por semana")</td>
+                    <td>
+                        @if (p.PermiteAmigoTreino)
+                        {
+                            <span class="badge text-bg-info">Incluído</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">—</span>
+                        }
+                    </td>
+                    <td class="text-end">@p.PrecoMensal.ToString("C")</td>
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-outline-danger"
+                                @onclick="() => DesativarAsync(p.Id)">
+                            Desativar
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<PlanoDto>? _planos;
+    private string? _mensagem;
+    private string _nome = "";
+    private string _descricao = "";
+    private decimal _preco;
+    private string _acessos = "";
+    private bool _amigoTreino;
+
+    protected override async Task OnInitializedAsync() => await CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        try
+        {
+            _planos = await Api.PlanosAsync();
+        }
+        catch (ApiException ex)
+        {
+            _mensagem = ex.Message;
+            _planos = [];
+        }
+    }
+
+    private async Task CriarAsync()
+    {
+        _mensagem = null;
+        try
+        {
+            int? acessos = int.TryParse(_acessos, out var a) ? a : null;
+            await Api.CriarPlanoAsync(
+                new CriarPlanoRequest(_nome, _descricao, _preco, acessos, _amigoTreino));
+            _mensagem = "Plano criado. Ele já aparece no app da academia.";
+            _nome = _descricao = _acessos = "";
+            _preco = 0;
+            _amigoTreino = false;
+            await CarregarAsync();
+        }
+        catch (ApiException ex)
+        {
+            _mensagem = ex.Message;
+        }
+    }
+
+    private async Task DesativarAsync(int id)
+    {
+        try
+        {
+            await Api.DesativarPlanoAsync(id);
+            _mensagem = "Plano desativado — alunos atuais não são afetados.";
+            await CarregarAsync();
+        }
+        catch (ApiException ex)
+        {
+            _mensagem = ex.Message;
+        }
+    }
+}

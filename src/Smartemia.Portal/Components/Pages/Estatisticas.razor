@@ -1,0 +1,229 @@
+@page "/estatisticas"
+@attribute [Authorize(Roles = "Gestor")]
+@rendermode InteractiveServer
+@inject ApiPortal Api
+
+<PageTitle>Estatísticas</PageTitle>
+
+<h1 class="mb-1">Estatísticas da academia</h1>
+<p class="text-muted">Comportamento dos alunos nos últimos @_dias dias.</p>
+
+<div class="d-flex gap-2 mb-3">
+    @foreach (var opcao in new[] { 7, 30, 90 })
+    {
+        <button class="btn btn-sm @(_dias == opcao ? "btn-primary" : "btn-outline-secondary")"
+                @onclick="() => TrocarPeriodoAsync(opcao)">
+            @opcao dias
+        </button>
+    }
+</div>
+
+@if (_erro is not null)
+{
+    <div class="alert alert-warning">@_erro</div>
+}
+
+@if (_dados is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else
+{
+    <div class="tiles mb-4">
+        <div class="tile">
+            <span class="tile-rotulo">Alunos ativos</span>
+            <span class="tile-valor">@_dados.AlunosAtivos</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Alunos inativos</span>
+            <span class="tile-valor">@_dados.AlunosInativos</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Assinaturas ativas</span>
+            <span class="tile-valor">@_dados.AssinaturasAtivas</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Bloqueadas</span>
+            <span class="tile-valor">@_dados.AssinaturasBloqueadas</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Horário mais ativo</span>
+            <span class="tile-valor">@(_dados.HoraMaisAtiva is int mais ? $"{mais:00}h" : "—")</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Horário menos ativo</span>
+            <span class="tile-valor">@(_dados.HoraMenosAtiva is int menos ? $"{menos:00}h" : "—")</span>
+        </div>
+    </div>
+
+    <div class="viz-root mb-4">
+        <div class="viz-cabecalho">
+            <h2>Entradas por horário</h2>
+            <span class="text-muted" style="font-size:.85rem">últimos @_dados.DiasAnalisados dias</span>
+        </div>
+        @if (_dados.EntradasPorHora.Count == 0)
+        {
+            <p class="text-muted my-4">Nenhuma entrada registrada no período.</p>
+        }
+        else
+        {
+            <div class="grafico" role="img" aria-label="Entradas por hora do dia">
+                @foreach (var h in HorasPreenchidas())
+                {
+                    <div class="grupo @(h.Hora == _dados.HoraMaisAtiva ? "grupo-pico" : "")">
+                        <div class="dica">@($"{h.Hora:00}h — {h.Entradas} entrada(s)")</div>
+                        <div class="barras">
+                            <div class="barra @(h.Hora == _dados.HoraMaisAtiva ? "barra-pico" : "barra-normal")"
+                                 style="height:@AlturaPct(h.Entradas, _maxHora)%"></div>
+                        </div>
+                        <span class="hora">@($"{h.Hora:00}")</span>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="viz-root h-100">
+                <h2 class="viz-titulo">Entradas por dia da semana</h2>
+                @if (_dados.EntradasPorDiaSemana.Count == 0)
+                {
+                    <p class="text-muted my-3">Sem dados no período.</p>
+                }
+                else
+                {
+                    @foreach (var d in _dados.EntradasPorDiaSemana)
+                    {
+                        <div class="linha-dia">
+                            <span class="dia-nome">@d.Nome</span>
+                            <div class="dia-trilha">
+                                <div class="dia-barra" style="width:@AlturaPct(d.Entradas, _maxDia)%"></div>
+                            </div>
+                            <span class="dia-valor">@d.Entradas</span>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="viz-root h-100">
+                <h2 class="viz-titulo">Alunos que mais treinam</h2>
+                @if (_dados.AlunosMaisFrequentes.Count == 0)
+                {
+                    <p class="text-muted my-3">Nenhum treino registrado no período.</p>
+                }
+                else
+                {
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>#</th><th>Aluno</th>
+                                <th class="text-end">Dias treinados</th>
+                                <th class="text-end">Entradas</th>
+                                <th class="text-end">Último treino</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var (aluno, posicao) in _dados.AlunosMaisFrequentes.Select((a, i) => (a, i + 1)))
+                            {
+                                <tr>
+                                    <td class="text-muted">@posicao</td>
+                                    <td>@aluno.Nome</td>
+                                    <td class="text-end">@aluno.DiasTreinados</td>
+                                    <td class="text-end">@aluno.Entradas</td>
+                                    <td class="text-end">@aluno.UltimaEntrada.ToString("dd/MM HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .tile { background: #fcfcfb; border: 1px solid rgba(11,11,11,.10); border-radius: 10px; padding: 14px 18px; display: flex; flex-direction: column; gap: 2px; }
+    .tile-rotulo { color: #52514e; font-size: .9rem; }
+    .tile-valor { color: #0b0b0b; font-size: 1.9rem; font-weight: 600; }
+
+    .viz-root { color-scheme: light; background: #fcfcfb; border: 1px solid rgba(11,11,11,.10); border-radius: 10px; padding: 18px; }
+    .viz-cabecalho { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+    .viz-cabecalho h2, .viz-titulo { font-size: 1.1rem; color: #0b0b0b; margin: 0 0 10px; }
+
+    .grafico { display: flex; align-items: flex-end; gap: 8px; height: 170px; margin-top: 18px; padding-bottom: 4px; border-bottom: 1px solid #c3c2b7; overflow-x: auto; }
+    .grupo { position: relative; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; min-width: 26px; }
+    .barras { display: flex; align-items: flex-end; height: 140px; }
+    .barra { width: 16px; border-radius: 4px 4px 0 0; min-height: 2px; }
+    .barra-normal { background: #2a78d6; }
+    .barra-pico { background: #eb6834; }
+    .hora { color: #898781; font-size: .75rem; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .dica { visibility: hidden; position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); background: #0b0b0b; color: #fff; font-size: .75rem; padding: 4px 8px; border-radius: 6px; white-space: nowrap; z-index: 5; }
+    .grupo:hover .dica { visibility: visible; }
+
+    .linha-dia { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .dia-nome { width: 72px; color: #52514e; font-size: .85rem; }
+    .dia-trilha { flex: 1; background: #ecebe6; border-radius: 6px; height: 14px; overflow: hidden; }
+    .dia-barra { background: #2a78d6; height: 100%; border-radius: 6px; min-width: 2px; }
+    .dia-valor { width: 40px; text-align: right; font-variant-numeric: tabular-nums; font-size: .85rem; }
+
+    @@media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .viz-root { color-scheme: dark; background: #1a1a19; border-color: rgba(255,255,255,.10); }
+        :root:not([data-theme="light"]) .viz-root h2, :root:not([data-theme="light"]) .viz-titulo { color: #f0efec; }
+        :root:not([data-theme="light"]) .dia-trilha { background: #2c2c2a; }
+        :root:not([data-theme="light"]) .grafico { border-bottom-color: #383835; }
+    }
+</style>
+
+@code {
+    private EstatisticasAcademiaDto? _dados;
+    private string? _erro;
+    private int _dias = 30;
+    private int _maxHora = 1;
+    private int _maxDia = 1;
+
+    protected override async Task OnInitializedAsync() => await CarregarAsync();
+
+    private async Task TrocarPeriodoAsync(int dias)
+    {
+        _dias = dias;
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        try
+        {
+            _dados = await Api.EstatisticasAsync(_dias);
+            _maxHora = Math.Max(1, _dados.EntradasPorHora.Count == 0 ? 1 : _dados.EntradasPorHora.Max(h => h.Entradas));
+            _maxDia = Math.Max(1, _dados.EntradasPorDiaSemana.Count == 0 ? 1 : _dados.EntradasPorDiaSemana.Max(d => d.Entradas));
+            _erro = null;
+        }
+        catch (ApiException ex)
+        {
+            _erro = ex.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _erro = "Sem comunicação com a API Smartemia.";
+        }
+    }
+
+    private IEnumerable<EntradasHoraDto> HorasPreenchidas()
+    {
+        if (_dados is null || _dados.EntradasPorHora.Count == 0) yield break;
+
+        var porHora = _dados.EntradasPorHora.ToDictionary(h => h.Hora);
+        var min = _dados.EntradasPorHora.Min(h => h.Hora);
+        var max = _dados.EntradasPorHora.Max(h => h.Hora);
+
+        for (var h = min; h <= max; h++)
+            yield return porHora.TryGetValue(h, out var dto) ? dto : new EntradasHoraDto(h, 0);
+    }
+
+    private static int AlturaPct(int valor, int maximo) =>
+        valor == 0 ? 0 : Math.Max(4, (int)Math.Round(100.0 * valor / Math.Max(1, maximo)));
+}

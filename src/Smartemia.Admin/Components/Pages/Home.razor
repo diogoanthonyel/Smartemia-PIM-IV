@@ -1,0 +1,108 @@
+﻿@page "/"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IServiceScopeFactory Escopos
+
+<PageTitle>Smartemia — Backoffice</PageTitle>
+
+<h1 class="mb-1">Plataforma Smartemia</h1>
+<p class="text-muted">Visão geral das academias clientes.</p>
+
+@if (_metricas is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else
+{
+    <div class="tiles mb-4">
+        <div class="tile">
+            <span class="tile-rotulo">Academias ativas</span>
+            <span class="tile-valor">@_metricas.Count(m => m.Status == "Aprovada")</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Aguardando aprovação</span>
+            <span class="tile-valor">@_metricas.Count(m => m.Status == "Pendente")</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Alunos na plataforma</span>
+            <span class="tile-valor">@_metricas.Sum(m => m.Alunos)</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Acessos hoje</span>
+            <span class="tile-valor">@_metricas.Sum(m => m.AcessosHoje)</span>
+        </div>
+    </div>
+
+    <h2 class="h5">Por academia</h2>
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>Academia</th>
+                <th>Cidade</th>
+                <th>Status</th>
+                <th class="text-end">Alunos</th>
+                <th class="text-end">Funcionários</th>
+                <th class="text-end">Assin. ativas</th>
+                <th class="text-end">Bloqueadas</th>
+                <th class="text-end">Acessos hoje</th>
+                <th class="text-end">Acessos 7 dias</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var m in _metricas)
+            {
+                <tr>
+                    <td class="fw-semibold"><a href="/academias/@m.Id">@m.Nome</a></td>
+                    <td>@m.Cidade/@m.Uf</td>
+                    <td>@((MarkupString)BadgeStatus(m.Status))</td>
+                    <td class="text-end">@m.Alunos</td>
+                    <td class="text-end">@m.Funcionarios</td>
+                    <td class="text-end">@m.AssinaturasAtivas</td>
+                    <td class="text-end">@m.AssinaturasBloqueadas</td>
+                    <td class="text-end">@m.AcessosHoje</td>
+                    <td class="text-end">@m.Acessos7Dias</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<style>
+    .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 12px;
+    }
+
+    .tile {
+        background: #fff;
+        border: 1px solid rgba(11, 11, 11, .10);
+        border-radius: 10px;
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .tile-rotulo { color: #52514e; font-size: .9rem; }
+    .tile-valor { color: #0b0b0b; font-size: 2rem; font-weight: 600; }
+</style>
+
+@code {
+    private List<AcademiaMetricasDto>? _metricas;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var escopo = Escopos.CreateScope();
+        _metricas = await escopo.ServiceProvider
+            .GetRequiredService<AcademiaService>().MetricasAsync();
+    }
+
+    private static string BadgeStatus(string status) => status switch
+    {
+        "Aprovada" => "<span class='badge text-bg-success'>Aprovada</span>",
+        "Pendente" => "<span class='badge text-bg-warning text-dark'>Pendente</span>",
+        "Rejeitada" => "<span class='badge text-bg-danger'>Rejeitada</span>",
+        _ => $"<span class='badge text-bg-secondary'>{status}</span>"
+    };
+}

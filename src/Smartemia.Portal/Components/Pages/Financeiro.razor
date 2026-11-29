@@ -1,0 +1,160 @@
+@page "/financeiro"
+@attribute [Authorize(Roles = "Gestor")]
+@rendermode InteractiveServer
+@inject ApiPortal Api
+
+<PageTitle>Financeiro</PageTitle>
+
+<h1 class="mb-1">Financeiro da academia</h1>
+<p class="text-muted">
+    Receita das assinaturas dos alunos, mês a mês.
+    A fatura que a academia paga à plataforma fica em <a href="/faturas">Fatura Smartemia</a>.
+</p>
+
+@if (_erro is not null)
+{
+    <div class="alert alert-warning">@_erro</div>
+}
+
+@if (_dados is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else
+{
+    <div class="tiles mb-4">
+        <div class="tile">
+            <span class="tile-rotulo">Recebido no mês</span>
+            <span class="tile-valor">@_dados.RecebidoMesAtual.ToString("C")</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Em aberto no mês</span>
+            <span class="tile-valor tile-atencao">@_dados.EmAbertoMesAtual.ToString("C")</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Mês anterior</span>
+            <span class="tile-valor">@_dados.RecebidoMesAnterior.ToString("C")</span>
+        </div>
+        <div class="tile">
+            <span class="tile-rotulo">Mensalidades pagas no mês</span>
+            <span class="tile-valor">@_dados.MensalidadesPagasMesAtual</span>
+        </div>
+    </div>
+
+    <div class="viz-root mb-4">
+        <div class="viz-cabecalho">
+            <h2>Faturamento por mês</h2>
+            <div class="legenda">
+                <span><span class="ponto ponto-recebido"></span> Recebido</span>
+                <span><span class="ponto ponto-aberto"></span> Em aberto</span>
+            </div>
+        </div>
+        <div class="grafico" role="img" aria-label="Faturamento mensal das assinaturas">
+            @foreach (var m in _dados.Meses)
+            {
+                <div class="grupo">
+                    <div class="dica">
+                        @($"{RotuloMes(m.Competencia)} — recebido {m.Recebido:C}, em aberto {m.EmAberto:C}")
+                    </div>
+                    <div class="barras">
+                        <div class="barra barra-recebido" style="height:@AlturaPct(m.Recebido)%"></div>
+                        <div class="barra barra-aberto" style="height:@AlturaPct(m.EmAberto)%"></div>
+                    </div>
+                    <span class="hora">@RotuloMes(m.Competencia)</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="viz-root">
+        <h2 class="viz-titulo">Detalhe mensal</h2>
+        <table class="table table-sm mb-0" style="max-width:720px">
+            <thead>
+                <tr>
+                    <th>Competência</th>
+                    <th class="text-end">Recebido</th>
+                    <th class="text-end">Em aberto</th>
+                    <th class="text-end">Pagas</th>
+                    <th class="text-end">Pendentes</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Enumerable.Reverse(_dados.Meses))
+                {
+                    <tr>
+                        <td>@m.Competencia.ToString("MM/yyyy")</td>
+                        <td class="text-end">@m.Recebido.ToString("C")</td>
+                        <td class="text-end">@(m.EmAberto > 0 ? m.EmAberto.ToString("C") : "—")</td>
+                        <td class="text-end">@m.Pagas</td>
+                        <td class="text-end">@m.Pendentes</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<style>
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .tile { background: #fcfcfb; border: 1px solid rgba(11,11,11,.10); border-radius: 10px; padding: 14px 18px; display: flex; flex-direction: column; gap: 2px; }
+    .tile-rotulo { color: #52514e; font-size: .9rem; }
+    .tile-valor { color: #0b0b0b; font-size: 1.6rem; font-weight: 600; }
+    .tile-atencao { color: #b3541e; }
+
+    .viz-root { color-scheme: light; background: #fcfcfb; border: 1px solid rgba(11,11,11,.10); border-radius: 10px; padding: 18px; }
+    .viz-cabecalho { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+    .viz-cabecalho h2, .viz-titulo { font-size: 1.1rem; color: #0b0b0b; margin: 0 0 10px; }
+    .legenda { display: flex; gap: 16px; color: #52514e; font-size: .9rem; }
+    .ponto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+    .ponto-recebido { background: #2e8b57; }
+    .ponto-aberto { background: #eb6834; }
+
+    .grafico { display: flex; align-items: flex-end; gap: 12px; height: 180px; margin-top: 18px; padding-bottom: 4px; border-bottom: 1px solid #c3c2b7; overflow-x: auto; }
+    .grupo { position: relative; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; min-width: 44px; }
+    .barras { display: flex; align-items: flex-end; gap: 3px; height: 148px; }
+    .barra { width: 14px; border-radius: 4px 4px 0 0; min-height: 2px; }
+    .barra-recebido { background: #2e8b57; }
+    .barra-aberto { background: #eb6834; }
+    .hora { color: #898781; font-size: .72rem; margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .dica { visibility: hidden; position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); background: #0b0b0b; color: #fff; font-size: .75rem; padding: 4px 8px; border-radius: 6px; white-space: nowrap; z-index: 5; }
+    .grupo:hover .dica { visibility: visible; }
+
+    @@media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .viz-root { color-scheme: dark; background: #1a1a19; border-color: rgba(255,255,255,.10); }
+        :root:not([data-theme="light"]) .viz-root h2, :root:not([data-theme="light"]) .viz-titulo { color: #f0efec; }
+        :root:not([data-theme="light"]) .viz-root .legenda { color: #c3c2b7; }
+        :root:not([data-theme="light"]) .grafico { border-bottom-color: #383835; }
+    }
+</style>
+
+@code {
+    private FaturamentoDto? _dados;
+    private string? _erro;
+    private decimal _maximo = 1m;
+
+    private static readonly string[] MesesAbreviados =
+        ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _dados = await Api.FaturamentoAsync(12);
+            _maximo = Math.Max(1m, _dados.Meses.Max(m => Math.Max(m.Recebido, m.EmAberto)));
+        }
+        catch (ApiException ex)
+        {
+            _erro = ex.Message;
+        }
+        catch (HttpRequestException)
+        {
+            _erro = "Sem comunicação com a API Smartemia.";
+        }
+    }
+
+    private static string RotuloMes(DateOnly competencia) =>
+        $"{MesesAbreviados[competencia.Month - 1]}/{competencia.Year % 100:00}";
+
+    private int AlturaPct(decimal valor) =>
+        valor == 0 ? 0 : Math.Max(4, (int)Math.Round(100m * valor / _maximo));
+}

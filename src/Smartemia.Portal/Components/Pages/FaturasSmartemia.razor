@@ -1,0 +1,122 @@
+@page "/faturas"
+@attribute [Authorize(Roles = "Gestor")]
+@rendermode InteractiveServer
+@inject ApiPortal Api
+
+<PageTitle>Fatura Smartemia</PageTitle>
+
+<h1>Fatura Smartemia</h1>
+<p class="text-muted">
+    Mensalidades da plataforma. Faturas vencidas há mais de 10 dias suspendem o
+    sistema da academia (catracas, app e painel) até a regularização.
+</p>
+
+@if (_mensagem is not null)
+{
+    <div class="alert alert-info py-2">@_mensagem</div>
+}
+
+@if (_faturas is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else
+{
+    var pendentes = _faturas.Where(f => f.Status is "Aberta" or "Vencida").ToList();
+
+    @if (pendentes.Any(f => f.Status == "Vencida"))
+    {
+        <div class="alert alert-danger">
+            <strong>Fatura vencida.</strong> Regularize agora para não perder o acesso
+            ao sistema — a suspensão é automática após 10 dias de atraso.
+        </div>
+    }
+    else if (pendentes.Count > 0)
+    {
+        <div class="alert alert-warning">
+            Você tem @pendentes.Count fatura(s) em aberto. Vencimento mais próximo:
+            @pendentes.Min(f => f.Vencimento).ToString("dd/MM/yyyy").
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-success">Tudo em dia com a Smartemia.</div>
+    }
+
+    <table class="table table-hover" style="max-width:760px">
+        <thead>
+            <tr><th>Competência</th><th>Vencimento</th><th class="text-end">Valor</th><th>Status</th><th>Pagamento</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var f in _faturas)
+            {
+                <tr>
+                    <td>@f.Competencia.ToString("MM/yyyy")</td>
+                    <td>@f.Vencimento.ToString("dd/MM/yyyy")</td>
+                    <td class="text-end">@f.Valor.ToString("C")</td>
+                    <td>@((MarkupString)Badge(f.Status))</td>
+                    <td>@(f.PagaEm?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                    <td>
+                        @if (f.Status is "Aberta" or "Vencida")
+                        {
+                            <button class="btn btn-sm btn-success"
+                                    disabled="@_pagando"
+                                    @onclick="() => PagarAsync(f.Id)">
+                                Pagar (Pix)
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<FaturaDto>? _faturas;
+    private string? _mensagem;
+    private bool _pagando;
+
+    protected override async Task OnInitializedAsync() => await CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        try
+        {
+            _faturas = await Api.FaturasAsync();
+        }
+        catch (ApiException ex)
+        {
+            _mensagem = ex.Message;
+            _faturas = [];
+        }
+    }
+
+    private async Task PagarAsync(int id)
+    {
+        _pagando = true;
+        _mensagem = null;
+        try
+        {
+            await Api.PagarFaturaAsync(id);
+            _mensagem = "Pagamento confirmado. Se a academia estava suspensa, o acesso já foi reativado.";
+            await CarregarAsync();
+        }
+        catch (ApiException ex)
+        {
+            _mensagem = ex.Message;
+        }
+        finally
+        {
+            _pagando = false;
+        }
+    }
+
+    private static string Badge(string status) => status switch
+    {
+        "Paga" => "<span class='badge text-bg-success'>Paga</span>",
+        "Aberta" => "<span class='badge text-bg-warning text-dark'>Aberta</span>",
+        "Vencida" => "<span class='badge text-bg-danger'>Vencida</span>",
+        _ => $"<span class='badge text-bg-secondary'>{status}</span>"
+    };
+}

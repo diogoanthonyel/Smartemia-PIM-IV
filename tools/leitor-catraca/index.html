@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smartemia — Leitor de Catraca</title>
+<style>
+  :root {
+    --navy: #1B2A4A;
+    --navy-escuro: #121D33;
+    --laranja: #FF6B35;
+    --verde: #2E9E5B;
+    --vermelho: #D64545;
+    --texto: #EAEFF7;
+    --texto-suave: #9FB0CC;
+    --cartao: #22335A;
+    --borda: #33497A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--navy-escuro);
+    color: var(--texto);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    background: var(--navy);
+    border-bottom: 3px solid var(--laranja);
+    padding: 14px 20px;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: .02em; }
+  header span { color: var(--texto-suave); font-size: .85rem; }
+  main {
+    max-width: 1060px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+
+  .cartao {
+    background: var(--cartao);
+    border: 1px solid var(--borda);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .cartao h2 {
+    font-size: .8rem;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--texto-suave);
+    margin-bottom: 12px;
+  }
+
+  .palco {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 4 / 3;
+  }
+  .palco video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mira {
+    position: absolute;
+    inset: 12%;
+    border: 2px dashed rgba(255,107,53,.75);
+    border-radius: 12px;
+    pointer-events: none;
+  }
+  .palco .aviso {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+    padding: 20px;
+    background: rgba(18,29,51,.92);
+    color: var(--texto-suave);
+    font-size: .95rem;
+  }
+  .palco .aviso strong { color: var(--texto); }
+
+  .linha-config { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .linha-config label {
+    flex: 1 1 180px;
+    font-size: .75rem;
+    color: var(--texto-suave);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  input[type=text] {
+    background: var(--navy-escuro);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    color: var(--texto);
+    padding: 9px 10px;
+    font-size: .9rem;
+    width: 100%;
+  }
+  input[type=text]:focus { outline: 2px solid var(--laranja); border-color: transparent; }
+
+  .sentido { display: flex; gap: 8px; margin-top: 14px; }
+  .sentido button {
+    flex: 1;
+    padding: 11px;
+    border-radius: 8px;
+    border: 1px solid var(--borda);
+    background: var(--navy-escuro);
+    color: var(--texto-suave);
+    font-size: .95rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sentido button.ativo {
+    background: var(--laranja);
+    border-color: var(--laranja);
+    color: #fff;
+  }
+
+  .painel {
+    border-radius: 10px;
+    padding: 26px 18px;
+    text-align: center;
+    background: var(--navy-escuro);
+    border: 1px solid var(--borda);
+    min-height: 170px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    transition: background .2s, border-color .2s;
+  }
+  .painel .veredito { font-size: 1.7rem; font-weight: 800; letter-spacing: .04em; }
+  .painel .detalhe { font-size: .95rem; color: var(--texto-suave); }
+  .painel .nome { font-size: 1.05rem; font-weight: 600; }
+  .painel.liberado { background: rgba(46,158,91,.16); border-color: var(--verde); }
+  .painel.liberado .veredito { color: #58C98A; }
+  .painel.negado { background: rgba(214,69,69,.16); border-color: var(--vermelho); }
+  .painel.negado .veredito { color: #F07C7C; }
+  .painel.lendo .veredito { color: var(--laranja); }
+  .giros {
+    display: inline-block;
+    margin: 4px auto 0;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: var(--laranja);
+    color: #fff;
+    font-size: .8rem;
+    font-weight: 700;
+  }
+
+  .manual { display: flex; gap: 8px; margin-top: 14px; }
+  .manual input { flex: 1; }
+  .manual button {
+    padding: 9px 16px;
+    border-radius: 8px;
+    border: none;
+    background: var(--laranja);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .manual button:disabled { opacity: .5; cursor: default; }
+  .dica { font-size: .78rem; color: var(--texto-suave); margin-top: 8px; line-height: 1.5; }
+
+  .historico { list-style: none; margin-top: 4px; max-height: 240px; overflow-y: auto; }
+  .historico li {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 7px 4px;
+    border-bottom: 1px solid var(--borda);
+    font-size: .85rem;
+  }
+  .historico li:last-child { border-bottom: none; }
+  .historico .hora { color: var(--texto-suave); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .historico .ponto { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; align-self: center; }
+  .historico .ok { background: var(--verde); }
+  .historico .nok { background: var(--vermelho); }
+  .historico .vazio { color: var(--texto-suave); border: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Smartemia — Leitor de Catraca</h1>
+  <span>aponte a webcam para o QR Code dinâmico do aplicativo do aluno</span>
+</header>
+
+<main>
+  <section class="cartao">
+    <h2>Câmera</h2>
+    <div class="palco">
+      <video id="video" playsinline muted></video>
+      <div class="mira"></div>
+      <div class="aviso" id="avisoCamera">
+        <strong>Iniciando a câmera…</strong>
+        <span>Se o navegador pedir permissão, permita o uso da webcam.</span>
+      </div>
+    </div>
+    <div class="sentido">
+      <button id="btEntrada" class="ativo" type="button">Entrada</button>
+      <button id="btSaida" type="button">Saída</button>
+    </div>
+    <div class="linha-config">
+      <label>Endereço da API
+        <input type="text" id="apiUrl" value="http://localhost:5080">
+      </label>
+      <label>Chave da catraca (X-Catraca-Key)
+        <input type="text" id="chave" value="dev-chave-catraca-01">
+      </label>
+    </div>
+  </section>
+
+  <section class="cartao">
+    <h2>Catraca</h2>
+    <div class="painel" id="painel">
+      <div class="veredito" id="veredito">Aguardando leitura</div>
+      <div class="detalhe" id="detalhe">Cada código vale 30 segundos e uma única passagem.</div>
+    </div>
+    <div class="manual">
+      <input type="text" id="codigoManual" placeholder="ou cole aqui o conteúdo do QR (SMT1:…)">
+      <button id="btValidar" type="button">Validar</button>
+    </div>
+    <p class="dica">
+      Dica de demonstração: deixe o QR na frente da câmera. A primeira leitura libera a
+      catraca; segundos depois o mesmo código é lido de novo e negado como já utilizado —
+      é o uso único funcionando. Quando o aplicativo renovar o código (a cada 30 s), a
+      passagem volta a ser aceita conforme as regras do plano.
+    </p>
+    <h2 style="margin-top:18px">Últimas leituras</h2>
+    <ul class="historico" id="historico">
+      <li class="vazio">Nenhuma leitura ainda.</li>
+    </ul>
+  </section>
+</main>
+
+<script src="./jsQR.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var video = document.getElementById('video');
+  var avisoCamera = document.getElementById('avisoCamera');
+  var painel = document.getElementById('painel');
+  var veredito = document.getElementById('veredito');
+  var detalhe = document.getElementById('detalhe');
+  var historico = document.getElementById('historico');
+  var apiUrl = document.getElementById('apiUrl');
+  var chave = document.getElementById('chave');
+  var codigoManual = document.getElementById('codigoManual');
+  var btValidar = document.getElementById('btValidar');
+  var btEntrada = document.getElementById('btEntrada');
+  var btSaida = document.getElementById('btSaida');
+
+  var sentido = 'Entrada';
+  var ocupado = false;
+  var canvas = document.createElement('canvas');
+  var ctx = canvas.getContext('2d', { willReadFrequently: true });
+  var PAUSA_POS_LEITURA = 4000;
+
+  try {
+    if (localStorage.getItem('leitor.api')) apiUrl.value = localStorage.getItem('leitor.api');
+    if (localStorage.getItem('leitor.chave')) chave.value = localStorage.getItem('leitor.chave');
+  } catch (e) {  }
+  function salvarConfig() {
+    try {
+      localStorage.setItem('leitor.api', apiUrl.value.trim());
+      localStorage.setItem('leitor.chave', chave.value.trim());
+    } catch (e) {  }
+  }
+  apiUrl.addEventListener('change', salvarConfig);
+  chave.addEventListener('change', salvarConfig);
+
+  btEntrada.addEventListener('click', function () { definirSentido('Entrada'); });
+  btSaida.addEventListener('click', function () { definirSentido('Saida'); });
+  function definirSentido(novo) {
+    sentido = novo;
+    btEntrada.classList.toggle('ativo', novo === 'Entrada');
+    btSaida.classList.toggle('ativo', novo === 'Saida');
+  }
+
+  function bipe(liberado) {
+    try {
+      var ac = new (window.AudioContext || window.webkitAudioContext)();
+      var osc = ac.createOscillator();
+      var ganho = ac.createGain();
+      osc.connect(ganho); ganho.connect(ac.destination);
+      osc.frequency.value = liberado ? 1040 : 220;
+      ganho.gain.setValueAtTime(0.12, ac.currentTime);
+      ganho.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.25);
+      osc.start(); osc.stop(ac.currentTime + 0.25);
+    } catch (e) {  }
+  }
+
+  function mostrar(estado, titulo, mensagem, nome, giros) {
+    painel.className = 'painel' + (estado ? ' ' + estado : '');
+    veredito.textContent = titulo;
+    var html = '';
+    if (nome) html += '<div class="nome">' + escapar(nome) + '</div>';
+    html += '<div class="detalhe">' + escapar(mensagem) + '</div>';
+    if (giros > 1) html += '<span class="giros">' + giros + ' giros liberados</span>';
+    detalhe.outerHTML = '<div id="detalheWrap">' + html + '</div>';
+    var wrap = document.getElementById('detalheWrap');
+    wrap.id = '';
+    detalhe = wrap.querySelector('.detalhe');
+  }
+
+  function escapar(s) {
+    var d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  }
+
+  function registrar(liberado, texto) {
+    var vazio = historico.querySelector('.vazio');
+    if (vazio) vazio.remove();
+    var li = document.createElement('li');
+    var hora = new Date().toLocaleTimeString('pt-BR');
+    li.innerHTML = '<span class="ponto ' + (liberado ? 'ok' : 'nok') + '"></span>' +
+                   '<span class="hora">' + hora + '</span><span>' + escapar(texto) + '</span>';
+    historico.insertBefore(li, historico.firstChild);
+    while (historico.children.length > 12) historico.removeChild(historico.lastChild);
+  }
+
+  function validar(conteudo) {
+    if (ocupado) return;
+    conteudo = (conteudo || '').trim();
+    if (!conteudo) return;
+    ocupado = true;
+    btValidar.disabled = true;
+    mostrar('lendo', 'Validando…', 'Consultando a plataforma Smartemia.');
+
+    if (conteudo.indexOf('SMT1:') !== 0) {
+      concluir(false, 'QR Code ilegível', 'Esperado o código dinâmico do aplicativo (formato SMT1).', null, 1);
+      return;
+    }
+
+    var url = apiUrl.value.trim().replace(/\/+$/, '') + '/api/catraca/passagem';
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Catraca-Key': chave.value.trim() },
+      body: JSON.stringify({ qrConteudo: conteudo, sentido: sentido })
+    })
+    .then(function (r) {
+      if (r.status === 401) throw new Error('Catraca não autorizada: confira a chave X-Catraca-Key.');
+      if (!r.ok) throw new Error('A API recusou a chamada (HTTP ' + r.status + ').');
+      return r.json();
+    })
+    .then(function (j) {
+      concluir(!!j.liberado, j.liberado ? 'LIBERADA' : 'NEGADA', j.mensagem || '', j.nomeAluno || null, j.giros || 1);
+    })
+    .catch(function (e) {
+      concluir(false, 'Sem resposta', e.message || 'Falha ao falar com a API.', null, 1);
+    });
+  }
+
+  function concluir(liberado, titulo, mensagem, nome, giros) {
+    mostrar(liberado ? 'liberado' : 'negado', titulo, mensagem, nome, giros);
+    bipe(liberado);
+    registrar(liberado, (nome ? nome + ' — ' : '') + (mensagem || titulo) + (giros > 1 ? ' (' + giros + ' giros)' : ''));
+    setTimeout(function () {
+      ocupado = false;
+      btValidar.disabled = false;
+      painel.classList.remove('liberado', 'negado', 'lendo');
+      veredito.textContent = 'Aguardando leitura';
+    }, PAUSA_POS_LEITURA);
+  }
+
+  btValidar.addEventListener('click', function () { validar(codigoManual.value); });
+  codigoManual.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') validar(codigoManual.value);
+  });
+
+  var ultimaVarredura = 0;
+  function varrer(agora) {
+    requestAnimationFrame(varrer);
+    if (ocupado || video.readyState !== video.HAVE_ENOUGH_DATA) return;
+    if (agora - ultimaVarredura < 180) return;
+    ultimaVarredura = agora;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    var imagem = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    var qr = window.jsQR && jsQR(imagem.data, imagem.width, imagem.height, { inversionAttempts: 'dontInvert' });
+    if (qr && qr.data) validar(qr.data);
+  }
+
+  function ligarCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      avisoCamera.innerHTML = '<strong>Câmera indisponível neste navegador.</strong>' +
+        '<span>Use o campo ao lado para colar o código copiado do aplicativo.</span>';
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false })
+      .then(function (fluxo) {
+        video.srcObject = fluxo;
+        return video.play();
+      })
+      .then(function () {
+        avisoCamera.style.display = 'none';
+        requestAnimationFrame(varrer);
+      })
+      .catch(function (e) {
+        avisoCamera.innerHTML = '<strong>Não foi possível abrir a câmera.</strong>' +
+          '<span>' + escapar(e && e.message ? e.message : e) + '</span>' +
+          '<span>Sem webcam, use o campo ao lado: no aplicativo, toque em "Copiar código atual" e cole aqui.</span>';
+      });
+  }
+  ligarCamera();
+
+  var params = new URLSearchParams(location.search);
+  if (params.get('api')) apiUrl.value = params.get('api');
+  if (params.get('chave')) chave.value = params.get('chave');
+  if (params.get('sentido')) definirSentido(params.get('sentido') === 'Saida' ? 'Saida' : 'Entrada');
+  if (params.get('codigo')) {
+    codigoManual.value = params.get('codigo');
+    setTimeout(function () { validar(codigoManual.value); }, 300);
+  }
+})();
+</script>
+</body>
+</html>

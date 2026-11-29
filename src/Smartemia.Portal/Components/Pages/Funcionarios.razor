@@ -1,0 +1,120 @@
+@page "/funcionarios"
+@attribute [Authorize(Roles = "Gestor")]
+@rendermode InteractiveServer
+@inject ApiPortal Api
+
+<PageTitle>Funcionários</PageTitle>
+
+<h1>Funcionários</h1>
+<p class="text-muted">Contas da recepção que acessam este painel.</p>
+
+@if (_mensagem is not null)
+{
+    <div class="alert alert-info py-2">@_mensagem</div>
+}
+
+<div class="card mb-4" style="max-width:520px">
+    <div class="card-body">
+        <h2 class="h6">Novo funcionário (recepção)</h2>
+        <div class="d-flex flex-column gap-2">
+            <input class="form-control" placeholder="Nome completo" @bind="_novoNome" />
+            <input class="form-control" type="email" placeholder="E-mail" @bind="_novoEmail" />
+            <input class="form-control" type="password" placeholder="Senha (mínimo 6 caracteres)" @bind="_novaSenha" />
+            <button class="btn btn-primary" @onclick="CriarAsync">Criar conta</button>
+        </div>
+    </div>
+</div>
+
+@if (_funcionarios is null)
+{
+    <p><em>Carregando…</em></p>
+}
+else
+{
+    <table class="table table-hover" style="max-width:720px">
+        <thead>
+            <tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var f in _funcionarios)
+            {
+                <tr>
+                    <td>@f.Nome</td>
+                    <td>@f.Email</td>
+                    <td>@(f.Perfil == "Gestor" ? "Gestor" : "Recepção")</td>
+                    <td>
+                        @if (f.Ativo)
+                        {
+                            <span class="badge text-bg-success">Ativo</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary">Desativado</span>
+                        }
+                    </td>
+                    <td>
+                        @if (f.Perfil == "Recepcao")
+                        {
+                            <button class="btn btn-sm btn-outline-secondary"
+                                    @onclick="() => AlternarAsync(f.Id)">
+                                @(f.Ativo ? "Desativar" : "Reativar")
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<FuncionarioDto>? _funcionarios;
+    private string? _mensagem;
+    private string _novoNome = "";
+    private string _novoEmail = "";
+    private string _novaSenha = "";
+
+    protected override async Task OnInitializedAsync() => await CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        try
+        {
+            _funcionarios = await Api.FuncionariosAsync();
+        }
+        catch (ApiException ex)
+        {
+            _mensagem = ex.Message;
+            _funcionarios = [];
+        }
+    }
+
+    private async Task CriarAsync()
+    {
+        _mensagem = null;
+        try
+        {
+            await Api.CriarFuncionarioAsync(new CriarFuncionarioRequest(_novoNome, _novoEmail, _novaSenha));
+            _mensagem = "Funcionário criado com acesso de recepção.";
+            _novoNome = _novoEmail = _novaSenha = "";
+            await CarregarAsync();
+        }
+        catch (ApiException ex)
+        {
+            _mensagem = ex.Message;
+        }
+    }
+
+    private async Task AlternarAsync(int id)
+    {
+        try
+        {
+            await Api.AlternarFuncionarioAsync(id);
+            await CarregarAsync();
+        }
+        catch (ApiException ex)
+        {
+            _mensagem = ex.Message;
+        }
+    }
+}
